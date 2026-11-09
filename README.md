@@ -88,3 +88,7 @@ O `.gitignore` protege `.env` (sua chave) e `config.local.json` (seu endereço).
 ## Evolução prevista
 
 Estacionamentos próximos (com indicação de 24h), preços de postos no caminho, histórico de destinos recentes e tempo com trânsito.
+
+## Licença
+
+[MIT](LICENSE)
