@@ -24,7 +24,11 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
 
-BASE_URL = "https://api.openrouteservice.org"
+# Desde 24/11/2026 o openrouteservice só responde em api.heigit.org (api.openrouteservice.org devolve 410).
+# A mesma chave vale nos endereços novos.
+BASE_URL = "https://api.heigit.org"
+URL_BUSCA = f"{BASE_URL}/pelias/v1/search"
+URL_ROTA = f"{BASE_URL}/openrouteservice/v2/directions/driving-car/geojson"
 PASTA = Path(__file__).resolve().parent
 ARQUIVO_ENV = PASTA / ".env"
 VARIAVEL_CHAVE = "ORS_API_KEY"
@@ -64,6 +68,15 @@ class Local:
 class Rota:
     distancia_km: float
     duracao_min: float
+    trajeto: tuple[tuple[float, float], ...] = ()  # pontos (lon, lat) do caminho, para desenhar no mapa
+
+
+def _trajeto(geometria) -> tuple[tuple[float, float], ...]:
+    """Pontos de uma LineString GeoJSON. Sem geometria, a rota vale do mesmo jeito, só sem desenho."""
+    try:
+        return tuple((float(ponto[0]), float(ponto[1])) for ponto in geometria["coordinates"])
+    except (KeyError, IndexError, TypeError, ValueError):
+        return ()
 
 
 # --------------------------------------------------------------------------
@@ -109,7 +122,7 @@ def _http(metodo: str, url: str, *, params=None, corpo=None, cabecalhos=None) ->
     if params:
         url = f"{url}?{urllib.parse.urlencode(params)}"
     dados = json.dumps(corpo).encode("utf-8") if corpo is not None else None
-    cab = {"Accept": "application/json", **(cabecalhos or {})}
+    cab = {"Accept": "application/json, application/geo+json", **(cabecalhos or {})}
     if dados is not None:
         cab["Content-Type"] = "application/json; charset=utf-8"
 
@@ -165,7 +178,7 @@ def geocodificar(texto: str, chave: str, requisitar=None) -> Local:
     try:
         dados = requisitar(
             "GET",
-            f"{BASE_URL}/geocode/search",
+            URL_BUSCA,
             params={
                 "api_key": chave,
                 "text": texto,
@@ -240,10 +253,10 @@ def calcular_rota(origem: Local, destino: Local, chave: str, requisitar=None) ->
     try:
         dados = requisitar(
             "POST",
-            f"{BASE_URL}/v2/directions/driving-car",
+            URL_ROTA,
             corpo={
                 "coordinates": [[origem.lon, origem.lat], [destino.lon, destino.lat]],
-                "instructions": False,  # só precisamos de distância e tempo: a resposta fica bem menor
+                "instructions": False,  # distância, tempo e o desenho do caminho bastam: a resposta fica menor
             },
             cabecalhos={"Authorization": chave},
         )
@@ -257,25 +270,29 @@ def calcular_rota(origem: Local, destino: Local, chave: str, requisitar=None) ->
         except ErroRota:
             raise erro_ors from None
     try:
-        primeira = dados["routes"][0]
-        resumo = primeira["summary"]
+        primeira = dados["features"][0]
+        resumo = primeira["properties"]["summary"]
         metros = float(resumo["distance"])
         segundos = float(resumo["duration"])
     except (KeyError, IndexError, TypeError, ValueError):
         raise ErroRota("Resposta inesperada do serviço de rotas.") from None
-    return Rota(distancia_km=metros / 1000, duracao_min=segundos / 60)
+    return Rota(distancia_km=metros / 1000, duracao_min=segundos / 60, trajeto=_trajeto(primeira.get("geometry")))
 
 
 def _rota_osrm(origem: Local, destino: Local, requisitar) -> Rota:
     dados = requisitar(
         "GET",
         f"{OSRM_URL}/{origem.lon},{origem.lat};{destino.lon},{destino.lat}",
-        params={"overview": "false"},
+        params={"overview": "full", "geometries": "geojson"},
         cabecalhos={"User-Agent": "calculadora-gasto-veicular/1.0 (uso pessoal)"},
     )
     try:
         primeira = dados["routes"][0]
-        return Rota(distancia_km=float(primeira["distance"]) / 1000, duracao_min=float(primeira["duration"]) / 60)
+        return Rota(
+            distancia_km=float(primeira["distance"]) / 1000,
+            duracao_min=float(primeira["duration"]) / 60,
+            trajeto=_trajeto(primeira.get("geometry")),
+        )
     except (KeyError, IndexError, TypeError, ValueError):
         raise ErroRota("Resposta inesperada do serviço de rotas.") from None
 

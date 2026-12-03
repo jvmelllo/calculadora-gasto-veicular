@@ -4,7 +4,7 @@ import time
 
 import rota as r
 
-HOST = "api.openrouteservice.org"
+HOST = "api.heigit.org"
 
 
 def medir(nome, funcao):

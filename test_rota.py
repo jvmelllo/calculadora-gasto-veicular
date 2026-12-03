@@ -20,8 +20,13 @@ def resposta_geo(label, lon, lat):
     return {"features": [{"geometry": {"coordinates": [lon, lat]}, "properties": {"label": label}}]}
 
 
-def resposta_rota(metros, segundos):
-    return {"routes": [{"summary": {"distance": metros, "duration": segundos}}]}
+TRAJETO = [[-43.24, -22.93], [-43.21, -22.91], [-43.18, -22.90]]
+
+
+def resposta_rota(metros, segundos, coordenadas=TRAJETO):
+    """Formato GeoJSON do openrouteservice (/directions/driving-car/geojson)."""
+    return {"features": [{"properties": {"summary": {"distance": metros, "duration": segundos}},
+                          "geometry": {"type": "LineString", "coordinates": coordenadas}}]}
 
 
 class ServicoFalso:
@@ -32,7 +37,7 @@ class ServicoFalso:
 
     def __call__(self, metodo, url, *, params=None, corpo=None, cabecalhos=None):
         self.chamadas.append((metodo, url, params, corpo, cabecalhos))
-        if "geocode" in url:
+        if "pelias" in url:
             if params["text"].lower().startswith("casa"):
                 return resposta_geo("Casa, Tijuca, Rio de Janeiro", -43.24, -22.93)
             if params["text"].lower().startswith("centro"):
@@ -71,7 +76,7 @@ class Geocodificacao(unittest.TestCase):
         servico = ServicoFalso()
         r.geocodificar("casa", CHAVE, servico)
         _, url, params, _, _ = servico.chamadas[0]
-        self.assertTrue(url.endswith("/geocode/search"))
+        self.assertEqual(url, "https://api.heigit.org/pelias/v1/search")
         self.assertEqual(params["boundary.rect.min_lon"], r.RJ_LON_MIN)
         self.assertEqual(params["focus.point.lat"], r.FOCO_LAT)
 
@@ -100,9 +105,21 @@ class Rotas(unittest.TestCase):
         self.assertAlmostEqual(rota.duracao_min, 52.0)
         metodo, url, _, corpo, cab = servico.chamadas[0]
         self.assertEqual(metodo, "POST")
-        self.assertTrue(url.endswith("/v2/directions/driving-car"))
+        self.assertEqual(url, "https://api.heigit.org/openrouteservice/v2/directions/driving-car/geojson")
         self.assertEqual(corpo["coordinates"], [[-43.24, -22.93], [-43.18, -22.90]])
         self.assertEqual(cab["Authorization"], CHAVE)
+
+    def test_guarda_o_trajeto_em_lon_lat(self):
+        o, d = r.Local("a", -43.24, -22.93), r.Local("b", -43.18, -22.90)
+        rota = r.calcular_rota(o, d, CHAVE, ServicoFalso())
+        self.assertEqual(rota.trajeto, ((-43.24, -22.93), (-43.21, -22.91), (-43.18, -22.90)))
+
+    def test_rota_sem_trajeto_ainda_vale(self):
+        o, d = r.Local("a", -43.24, -22.93), r.Local("b", -43.18, -22.90)
+        sem_geometria = {"features": [{"properties": {"summary": {"distance": 1000, "duration": 60}}}]}
+        rota = r.calcular_rota(o, d, CHAVE, lambda *a, **k: sem_geometria)
+        self.assertAlmostEqual(rota.distancia_km, 1.0)
+        self.assertEqual(rota.trajeto, ())
 
     def test_resposta_inesperada(self):
         o = d = r.Local("a", 0, 0)
@@ -201,7 +218,7 @@ class BuscaDeReserva(unittest.TestCase):
 
         def requisitar(metodo, url, **k):
             chamadas.append(url)
-            if "openrouteservice" in url:
+            if "heigit" in url:
                 raise r.ErroRota("Erro 502 no serviço de rotas.")
             return [{"display_name": "Praça Mauá, Centro", "lat": "-22.8963", "lon": "-43.1822"}]
 
@@ -211,7 +228,7 @@ class BuscaDeReserva(unittest.TestCase):
 
     def test_se_os_dois_falham_mostra_o_erro_do_ors(self):
         def requisitar(metodo, url, **k):
-            raise r.ErroRota("Erro 502 no serviço de rotas." if "openrouteservice" in url else "outro")
+            raise r.ErroRota("Erro 502 no serviço de rotas." if "heigit" in url else "outro")
 
         with self.assertRaisesRegex(r.ErroRota, "502"):
             r.geocodificar("x", "k", requisitar)
@@ -229,7 +246,7 @@ class BuscaDeReserva(unittest.TestCase):
 
     def test_reserva_sem_resultado(self):
         def requisitar(metodo, url, **k):
-            if "openrouteservice" in url:
+            if "heigit" in url:
                 raise r.ErroRota("Erro 502")
             return []
 
@@ -246,14 +263,19 @@ class RotaDeReserva(unittest.TestCase):
 
         def requisitar(metodo, url, **k):
             urls.append(url)
-            if "openrouteservice" in url:
+            if "heigit" in url:
                 raise r.ErroRota("Erro 502 no serviço de rotas.")
-            return {"routes": [{"distance": 12500, "duration": 1500}]}
+            parametros.append(k.get("params"))
+            return {"routes": [{"distance": 12500, "duration": 1500,
+                                "geometry": {"type": "LineString", "coordinates": [[-43.24, -22.93], [-43.18, -22.9]]}}]}
 
+        parametros = []
         rota = r.calcular_rota(self.A, self.B, "k", requisitar)
         self.assertAlmostEqual(rota.distancia_km, 12.5)
         self.assertAlmostEqual(rota.duracao_min, 25)
         self.assertIn("-43.24,-22.93;-43.18,-22.9", urls[1])
+        self.assertEqual(parametros[-1], {"overview": "full", "geometries": "geojson"})
+        self.assertEqual(rota.trajeto, ((-43.24, -22.93), (-43.18, -22.9)))
 
     def test_chave_recusada_nao_usa_reserva(self):
         def requisitar(metodo, url, **k):
@@ -264,7 +286,7 @@ class RotaDeReserva(unittest.TestCase):
 
     def test_se_os_dois_falham_mostra_o_erro_do_ors(self):
         def requisitar(metodo, url, **k):
-            raise r.ErroRota("Erro 502 no serviço de rotas." if "openrouteservice" in url else "outro")
+            raise r.ErroRota("Erro 502 no serviço de rotas." if "heigit" in url else "outro")
 
         with self.assertRaisesRegex(r.ErroRota, "502"):
             r.calcular_rota(self.A, self.B, "k", requisitar)
