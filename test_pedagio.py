@@ -74,6 +74,22 @@ class CadastroReal(unittest.TestCase):
         self.assertTrue(self.por_id["br101-norte-sao-goncalo"].um_sentido)
         self.assertFalse(self.por_id["dutra-itatiaia"].um_sentido)
 
+    def test_coordenadas_no_estado_e_com_fonte(self):
+        # Caixa do estado do RJ, com folga para praças na divisa.
+        for x in self.pracas:
+            if x.lat is None:
+                self.assertIsNone(x.lon, x.id)
+                continue
+            self.assertTrue(-23.5 <= x.lat <= -20.6 and -45.0 <= x.lon <= -40.8, x.id)
+            self.assertIn("OpenStreetMap", x.fonte_local, x.id)
+
+    def test_pracas_com_local_no_mapa(self):
+        sem_local = {x.id for x in self.pracas if x.lat is None}
+        self.assertEqual(sem_local, {"br040-rj"})  # um item para várias praças, ainda a confirmar
+        amarela = self.por_id["linha-amarela"]
+        self.assertAlmostEqual(amarela.lat, -22.9073, places=3)
+        self.assertAlmostEqual(amarela.lon, -43.3089, places=3)
+
     def test_total_da_ponte_na_ida_e_volta_conta_uma_vez(self):
         ponte = self.por_id["ponte-rio-niteroi"]
         self.assertAlmostEqual(p.total_pedagio([ponte], ida_e_volta=True), ponte.tarifa)

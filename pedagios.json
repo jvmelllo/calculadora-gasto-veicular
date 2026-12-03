@@ -13,7 +13,10 @@
       "fonte": "https://plox.com.br/noticia/19/03/2026/pedagio-ponte-rio-niteroi-tarifa-sobe-para-6-60-carros-motos-3-30",
       "confianca": "alta",
       "observacao": "Reajuste de R$ 6,20 para R$ 6,60 (notícia de 19/03/2026; a data exata de vigência não foi confirmada). Cobra só no sentido Rio → Niterói (ANTT: sentido decrescente da BR-101). Na ida e volta, conta uma vez.",
-      "um_sentido": true
+      "um_sentido": true,
+      "lat": -22.87792,
+      "lon": -43.11574,
+      "fonte_local": "OpenStreetMap (barrier=toll_booth), centro das cabines, consultado em 2026-12-03"
     },
     {
       "id": "linha-amarela",
@@ -25,7 +28,10 @@
       "vigencia": "2026-04-18",
       "fonte": "https://cidadedeniteroi.com/transito/pedagio-da-linha-amarela-vai-ficar-mais-caro-veja-novos-valores/",
       "confianca": "alta",
-      "observacao": "Tarifa básica, de R$ 3,80 para R$ 4,00 (vigente desde 18/04/2026). Segundo a Wikipédia (verbete Linha Amarela), a praça fica em Água Santa, junto ao portal norte do túnel da Covanca; os sentidos cobrados não foram confirmados. Se o seu trajeto passar por mais de uma cabine, o total ficará subestimado."
+      "observacao": "Tarifa básica, de R$ 3,80 para R$ 4,00 (vigente desde 18/04/2026). Segundo a Wikipédia (verbete Linha Amarela), a praça fica em Água Santa, junto ao portal norte do túnel da Covanca; os sentidos cobrados não foram confirmados. Se o seu trajeto passar por mais de uma cabine, o total ficará subestimado.",
+      "lat": -22.90734,
+      "lon": -43.30888,
+      "fonte_local": "OpenStreetMap (barrier=toll_booth), centro das cabines, consultado em 2026-12-03"
     },
     {
       "id": "dutra-itatiaia",
@@ -37,7 +43,10 @@
       "vigencia": "2026-09-01",
       "fonte": "https://rodovias.motiva.com.br/riosp/noticias/2026/agosto/pedagios-da-via-dutra-e-da-rio-santos-terao-novos-valores-a-part/",
       "confianca": "alta",
-      "observacao": "Autorizado pela ANTT (Deliberação nº 1.053, DOU de 21/08/2026). Bidirecional."
+      "observacao": "Autorizado pela ANTT (Deliberação nº 1.053, DOU de 21/08/2026). Bidirecional.",
+      "lat": -22.4949,
+      "lon": -44.56962,
+      "fonte_local": "OpenStreetMap (barrier=toll_booth), centro das cabines, consultado em 2026-12-03"
     },
     {
       "id": "rio-santos-itaguai",
@@ -49,7 +58,10 @@
       "vigencia": "2026-09-01",
       "fonte": "https://rodovias.motiva.com.br/riosp/noticias/2026/agosto/pedagios-da-via-dutra-e-da-rio-santos-terao-novos-valores-a-part/",
       "confianca": "alta",
-      "observacao": "Pórtico free flow (sem cancela), bidirecional. Tarifa maior em fins de semana e feriados."
+      "observacao": "Pórtico free flow (sem cancela), bidirecional. Tarifa maior em fins de semana e feriados.",
+      "lat": -22.90465,
+      "lon": -43.88464,
+      "fonte_local": "OpenStreetMap (highway=toll_gantry), pórtico free flow da CCR RioSP, consultado em 2026-12-03"
     },
     {
       "id": "rio-santos-mangaratiba",
@@ -61,7 +73,10 @@
       "vigencia": "2026-09-01",
       "fonte": "https://rodovias.motiva.com.br/riosp/noticias/2026/agosto/pedagios-da-via-dutra-e-da-rio-santos-terao-novos-valores-a-part/",
       "confianca": "alta",
-      "observacao": "Pórtico free flow (sem cancela), bidirecional. Tarifa maior em fins de semana e feriados."
+      "observacao": "Pórtico free flow (sem cancela), bidirecional. Tarifa maior em fins de semana e feriados.",
+      "lat": -23.00549,
+      "lon": -44.09828,
+      "fonte_local": "OpenStreetMap (highway=toll_gantry), pórtico free flow da CCR RioSP, consultado em 2026-12-03"
     },
     {
       "id": "rio-santos-paraty",
@@ -73,7 +88,10 @@
       "vigencia": "2026-09-01",
       "fonte": "https://rodovias.motiva.com.br/riosp/noticias/2026/agosto/pedagios-da-via-dutra-e-da-rio-santos-terao-novos-valores-a-part/",
       "confianca": "alta",
-      "observacao": "Pórtico free flow (sem cancela), bidirecional. Tarifa maior em fins de semana e feriados."
+      "observacao": "Pórtico free flow (sem cancela), bidirecional. Tarifa maior em fins de semana e feriados.",
+      "lat": -23.04744,
+      "lon": -44.57721,
+      "fonte_local": "OpenStreetMap (highway=toll_gantry), pórtico free flow da CCR RioSP, consultado em 2026-12-03"
     },
     {
       "id": "br101-norte-campos",
@@ -85,7 +103,10 @@
       "vigencia": "2026-09-09",
       "fonte": "https://folhadoleste.com.br/pedagio-br-101-rj-10-80-reajuste-2026/",
       "confianca": "alta",
-      "observacao": "Reajuste de R$ 7,50 para R$ 10,80 por praça (Decisão SUROD nº 967, ANTT, 24/08/2026)."
+      "observacao": "Reajuste de R$ 7,50 para R$ 10,80 por praça (Decisão SUROD nº 967, ANTT, 24/08/2026).",
+      "lat": -21.55273,
+      "lon": -41.33185,
+      "fonte_local": "OpenStreetMap (barrier=toll_booth), centro das cabines, consultado em 2026-12-03"
     },
     {
       "id": "br101-norte-km123",
@@ -97,7 +118,10 @@
       "vigencia": "2026-09-09",
       "fonte": "https://folhadoleste.com.br/pedagio-br-101-rj-10-80-reajuste-2026/",
       "confianca": "alta",
-      "observacao": "A fonte cita o nome da praça de duas formas (Serrinha e Conceição de Macabu)."
+      "observacao": "A fonte cita o nome da praça de duas formas (Serrinha e Conceição de Macabu).",
+      "lat": -22.04929,
+      "lon": -41.68476,
+      "fonte_local": "OpenStreetMap (barrier=toll_booth), centro das cabines, consultado em 2026-12-03"
     },
     {
       "id": "br101-norte-casimiro",
@@ -109,7 +133,10 @@
       "vigencia": "2026-09-09",
       "fonte": "https://folhadoleste.com.br/pedagio-br-101-rj-10-80-reajuste-2026/",
       "confianca": "alta",
-      "observacao": ""
+      "observacao": "",
+      "lat": -22.47591,
+      "lon": -42.0888,
+      "fonte_local": "OpenStreetMap (barrier=toll_booth), centro das cabines, consultado em 2026-12-03"
     },
     {
       "id": "br101-norte-rio-bonito",
@@ -121,7 +148,10 @@
       "vigencia": "2026-09-09",
       "fonte": "https://folhadoleste.com.br/pedagio-br-101-rj-10-80-reajuste-2026/",
       "confianca": "alta",
-      "observacao": ""
+      "observacao": "",
+      "lat": -22.6869,
+      "lon": -42.54017,
+      "fonte_local": "OpenStreetMap (barrier=toll_booth), centro das cabines, consultado em 2026-12-03"
     },
     {
       "id": "br101-norte-sao-goncalo",
@@ -134,7 +164,10 @@
       "fonte": "https://folhadoleste.com.br/pedagio-br-101-rj-10-80-reajuste-2026/",
       "confianca": "alta",
       "observacao": "Cobra só no sentido Itaboraí → São Gonçalo (rumo a Niterói; ANTT: sentido crescente da BR-101). No sentido contrário não cobra. Na ida e volta, conta uma vez.",
-      "um_sentido": true
+      "um_sentido": true,
+      "lat": -22.77519,
+      "lon": -42.94545,
+      "fonte_local": "OpenStreetMap (barrier=toll_booth), centro das cabines, consultado em 2026-12-03"
     },
     {
       "id": "rio-teresopolis-guapimirim",
@@ -146,7 +179,10 @@
       "vigencia": "2026-03-22",
       "fonte": "https://netdiario.com.br/noticias/pedagio-na-rio-teresopolis-mais-caro-a-partir-deste-domingo/",
       "confianca": "media",
-      "observacao": "Reajuste de R$ 19,40 para R$ 21,00 (\"na Rio–Teresópolis\"). Fonte única (jornal regional); a concessionária, o km e o sentido não são citados."
+      "observacao": "Reajuste de R$ 19,40 para R$ 21,00 (\"na Rio–Teresópolis\"). Fonte única (jornal regional); a concessionária, o km e o sentido não são citados.",
+      "lat": -22.60733,
+      "lon": -43.02873,
+      "fonte_local": "OpenStreetMap (barrier=toll_booth), centro das cabines, consultado em 2026-12-03. Associação provável: a fonte da tarifa não cita o km."
     },
     {
       "id": "acesso-manilha-mage",
@@ -158,7 +194,10 @@
       "vigencia": "2026-03-22",
       "fonte": "https://netdiario.com.br/noticias/pedagio-na-rio-teresopolis-mais-caro-a-partir-deste-domingo/",
       "confianca": "media",
-      "observacao": "Reajuste de R$ 18,60 para R$ 20,20 \"para acessar a região de Manilha, por Magé\" (mesma notícia). Fonte única; a praça, o km e o sentido não são citados."
+      "observacao": "Reajuste de R$ 18,60 para R$ 20,20 \"para acessar a região de Manilha, por Magé\" (mesma notícia). Fonte única; a praça, o km e o sentido não são citados.",
+      "lat": -22.67201,
+      "lon": -42.98036,
+      "fonte_local": "OpenStreetMap (barrier=toll_booth), centro das cabines, consultado em 2026-12-03. Associação provável: a fonte da tarifa não cita o km."
     },
     {
       "id": "vialagos-rj124",
@@ -170,7 +209,10 @@
       "vigencia": null,
       "fonte": "https://rodovias.motiva.com.br/vialagos/noticias/2025/julho/novas-tarifas-de-pedagio-da-vialagos--rj-124--passam-a-vigorar-a/",
       "confianca": "pendente",
-      "observacao": "A concessionária divulga R$ 18,40 (dias úteis) e R$ 30,60 (fins de semana e feriados) por eixo, vigentes desde 01/08/2025. Não confirmei o valor de 2026, quanto paga um carro (2 eixos) nem a localização das praças."
+      "observacao": "A concessionária divulga R$ 18,40 (dias úteis) e R$ 30,60 (fins de semana e feriados) por eixo, vigentes desde 01/08/2025. Não confirmei o valor de 2026, quanto paga um carro (2 eixos) nem a localização das praças.",
+      "lat": -22.80082,
+      "lon": -42.46453,
+      "fonte_local": "OpenStreetMap (barrier=toll_booth), centro das cabines, consultado em 2026-12-03"
     },
     {
       "id": "br040-rj",
@@ -194,7 +236,10 @@
       "vigencia": null,
       "fonte": "https://rededocarro.com.br/pedagios-rj-lista-completa-de-tarifas-e-locais/",
       "confianca": "pendente",
-      "observacao": "Só achei R$ 7,50 numa lista de 2025 (fonte secundária, sem data de vigência). A confirmar."
+      "observacao": "Só achei R$ 7,50 numa lista de 2025 (fonte secundária, sem data de vigência). A confirmar.",
+      "lat": -22.41644,
+      "lon": -42.62303,
+      "fonte_local": "OpenStreetMap (barrier=toll_booth), centro das cabines, consultado em 2026-12-03"
     }
   ]
 }

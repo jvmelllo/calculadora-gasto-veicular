@@ -144,13 +144,42 @@ URL_INMETRO = (
     "tabelas-de-eficiencia-energetica/veiculos-automotivos-pbe-veicular"
 )
 VERDE, VERMELHO, ROXO = [33, 195, 84], [255, 75, 75], [109, 74, 255]
+LARANJA, LARANJA_ESCURO = [245, 158, 11], [194, 65, 12]
 VISTA_RIO = pdk.ViewState(latitude=-22.92, longitude=-43.35, zoom=9.5)
 
 
-def _mapa(rota) -> pdk.Deck:
-    """Mapa do Rio; com rota, o caminho calculado e os pontos de origem e destino."""
+def _camadas_pracas(escolhidas: set[str]) -> list[pdk.Layer]:
+    """Praças de pedágio com local conhecido; as escolhidas na seção Pedágio ficam maiores e mais escuras.
+
+    Cuidado: o pydeck transforma qualquer texto em fórmula ("@@="). Por isso o tamanho é fixado em
+    pixels com radius_min/max_pixels (números), e não com radius_units="pixels".
+    """
+    def pontos(selecionadas: bool) -> list[dict]:
+        dados = []
+        for x in PRACAS:
+            if x.lat is None or x.lon is None or (x.id in escolhidas) != selecionadas:
+                continue
+            tarifa = comb.brl(x.tarifa) if x.tarifa is not None else "tarifa a confirmar"
+            dados.append({"id": x.id, "posicao": [x.lon, x.lat], "nome": f"Pedágio · {x.nome} · {tarifa}"})
+        return dados
+
+    def camada(id_: str, dados: list[dict], cor: list[int], pixels: int) -> pdk.Layer:
+        return pdk.Layer(
+            "ScatterplotLayer", id=id_, data=dados, get_position="posicao", get_fill_color=cor,
+            get_line_color=[255, 255, 255], stroked=True, line_width_min_pixels=2,
+            get_radius=40, radius_min_pixels=pixels, radius_max_pixels=pixels, pickable=True,
+        )
+
+    return [camada("pracas", pontos(False), LARANJA, 6), camada("pracas_escolhidas", pontos(True), LARANJA_ESCURO, 9)]
+
+
+def _mapa(rota, pracas_escolhidas: set[str]) -> pdk.Deck:
+    """Mapa do Rio com as praças de pedágio; com rota, o caminho calculado e os pontos de origem e destino."""
     if not rota:
-        return pdk.Deck(layers=[], initial_view_state=VISTA_RIO, map_style="light")
+        return pdk.Deck(
+            layers=_camadas_pracas(pracas_escolhidas), initial_view_state=VISTA_RIO, map_style="light",
+            tooltip={"text": "{nome}"},
+        )
     local_origem, local_destino, trajeto = rota
     pontos = [[local_origem.lon, local_origem.lat], [local_destino.lon, local_destino.lat]]
     caminho = [list(ponto) for ponto in trajeto.trajeto]
@@ -160,8 +189,9 @@ def _mapa(rota) -> pdk.Deck:
             "PathLayer", data=[{"path": caminho}], get_path="path", get_color=ROXO,
             width_min_pixels=5, cap_rounded=True, joint_rounded=True,
         ))
+    camadas.extend(_camadas_pracas(pracas_escolhidas))  # entre o caminho e os pontos de origem e destino
     camadas.append(pdk.Layer(
-        "ScatterplotLayer",
+        "ScatterplotLayer", id="origem_destino",
         data=[
             {"posicao": pontos[0], "nome": "Origem", "cor": VERDE},
             {"posicao": pontos[1], "nome": "Destino", "cor": VERMELHO},
@@ -354,11 +384,13 @@ with col_esquerda:
 # --- Mapa: ao lado do resultado; o caminho aparece sozinho quando a rota chega ------
 with col_mapa:
     st.pydeck_chart(
-        _mapa(ss.rota), height=560,
+        _mapa(ss.rota, set(ss.pracas_sel)), height=560,
         alt="Mapa com o caminho da rota" if ss.rota else "Mapa do Rio de Janeiro",
     )
+    legenda = ":orange[●] Praça de pedágio (passe o mouse para ver a tarifa)"
     if ss.rota:
-        st.caption(":green[●] Origem  ·  :red[●] Destino  ·  :violet[━] Caminho da rota")
+        legenda = f":green[●] Origem  ·  :red[●] Destino  ·  :violet[━] Caminho da rota  ·  {legenda}"
+    st.caption(legenda)
 
 # Lembra as preferências no navegador e seleciona o texto ao clicar em Origem, Destino e Preço.
 nav.navegador(ss.prefs_carregadas, pref.extrair_preferencias(ss), on_lido_change=_carregar_preferencias)

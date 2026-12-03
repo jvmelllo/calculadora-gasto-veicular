@@ -28,6 +28,9 @@ class Praca:
     confianca: str
     observacao: str
     um_sentido: bool = False  # True = só cobra em um sentido (na ida e volta, conta uma vez)
+    lat: float | None = None  # local da praça, para marcar no mapa (None = sem local conhecido)
+    lon: float | None = None
+    fonte_local: str = ""
 
 
 def carregar_pracas(caminho: Path = ARQUIVO_PEDAGIOS) -> list[Praca]:
@@ -45,6 +48,9 @@ def carregar_pracas(caminho: Path = ARQUIVO_PEDAGIOS) -> list[Praca]:
             confianca=p.get("confianca", ""),
             observacao=p.get("observacao", ""),
             um_sentido=bool(p.get("um_sentido", False)),
+            lat=p.get("lat"),
+            lon=p.get("lon"),
+            fonte_local=p.get("fonte_local", ""),
         )
         for p in dados["pracas"]
     ]
