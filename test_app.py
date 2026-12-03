@@ -59,7 +59,7 @@ class App(unittest.TestCase):
         return [c for c in self.mapa()["layers"] if c["@@type"] == tipo]
 
     def test_mapa_ja_aparece_antes_da_rota(self):
-        self.assertEqual(self.mapa()["layers"], [])
+        self.assertEqual(self.camadas("PathLayer"), [])  # sem caminho até haver rota
 
     def test_mapa_traca_o_caminho_da_rota(self):
         self.preencher()
@@ -68,9 +68,40 @@ class App(unittest.TestCase):
 
     def test_origem_e_destino_com_pontos_grandes(self):
         self.preencher()
-        pontos = self.camadas("ScatterplotLayer")[0]
+        pontos = [c for c in self.mapa()["layers"] if c.get("id") == "origem_destino"][0]
         self.assertEqual(len(pontos["data"]), 2)
         self.assertGreaterEqual(pontos["radiusMinPixels"], 9)
+
+    def camada(self, id_):
+        return [c for c in self.mapa()["layers"] if c.get("id") == id_][0]
+
+    def pracas_no_mapa(self):
+        return {p["id"]: p for id_ in ("pracas", "pracas_escolhidas") for p in self.camada(id_)["data"]}
+
+    def test_so_os_campos_por_ponto_viram_formula_no_mapa(self):
+        # O pydeck transforma texto em fórmula ("@@="). Numa opção que não é por ponto (ex.: unidade do raio),
+        # isso quebra o mapa: as bolinhas cobriam o mapa inteiro.
+        self.preencher()
+        for camada in self.mapa()["layers"]:
+            for opcao, valor in camada.items():
+                if isinstance(valor, str) and valor.startswith("@@="):
+                    self.assertTrue(opcao.startswith("get"), f"{camada.get('id')}.{opcao} = {valor}")
+
+    def test_pracas_de_pedagio_marcadas_no_mapa(self):
+        pracas = self.pracas_no_mapa()
+        self.assertEqual(len(pracas), 15)  # todas as praças com local conhecido
+        self.assertEqual(pracas["linha-amarela"]["posicao"], [-43.30888, -22.90734])
+        self.assertIn("Linha Amarela", pracas["linha-amarela"]["nome"])
+        self.assertIn("R$ 4,00", pracas["linha-amarela"]["nome"])
+
+    def test_praca_escolhida_fica_em_destaque_no_mapa(self):
+        self.preencher()
+        self.at.multiselect(key="pracas_sel").select("linha-amarela").run()
+        escolhidas, outras = self.camada("pracas_escolhidas"), self.camada("pracas")
+        self.assertEqual([p["id"] for p in escolhidas["data"]], ["linha-amarela"])
+        self.assertNotIn("linha-amarela", [p["id"] for p in outras["data"]])
+        self.assertGreater(escolhidas["radiusMinPixels"], outras["radiusMinPixels"])
+        self.assertNotEqual(escolhidas["getFillColor"], outras["getFillColor"])
 
     def test_incluir_veiculo_em_destaque_com_link_do_inmetro(self):
         botao = [b for b in self.at.get("popover") if b.proto.popover.label == "Incluir veículo"]
