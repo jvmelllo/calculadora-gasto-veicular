@@ -118,8 +118,13 @@ if "inicializado" not in ss:
     ss.inicializado = True
 
 
+# Suba este número quando o formato do resultado mudar (ex.: a rota passou a trazer o trajeto).
+# Ele entra na chave do cache: consultas guardadas pela versão anterior do site não são reaproveitadas.
+VERSAO_ROTA = 2
+
+
 @st.cache_data(ttl=3600, show_spinner=False)
-def consultar_rota(origem: str, destino: str):
+def consultar_rota(origem: str, destino: str, versao: int):
     """Guarda por 1 h o resultado de cada par de endereços, para poupar a cota gratuita."""
     chave = r.carregar_chave()
     local_origem, local_destino = r.geocodificar_par(origem, destino, chave)
@@ -180,7 +185,7 @@ with col_esquerda:
     col_origem.text_input(
         "Origem", key="origem_txt", placeholder="Ex.: Rua Visconde de Pirajá, 500, Ipanema"
     )
-    col_destino.text_input("Destino", key="destino_txt", placeholder="Ex.: Praça Mauá, Centro")
+    col_destino.text_input("Destino", key="destino_txt", placeholder="Ex.: Praça Mauá, Rio de Janeiro")
     with st.container(horizontal=True, vertical_alignment="bottom"):
         st.number_input(
             "Preço do litro (R$)", min_value=0.0, step=0.01, format="%.2f", key="preco", width=200,
@@ -199,7 +204,7 @@ with col_esquerda:
             # próxima execução não consultaria de novo e a tela ficaria com a viagem anterior.
             try:
                 with st.spinner("Calculando a rota..."):
-                    nova_rota = consultar_rota(origem, destino)
+                    nova_rota = consultar_rota(origem, destino, VERSAO_ROTA)
             except r.ErroRota as erro:
                 ss.rota = None
                 ss.distancia = 0.0

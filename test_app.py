@@ -83,6 +83,10 @@ class App(unittest.TestCase):
         self.assertEqual(self.at.number_input(key="novo_cidade").proto.default, 10.0)
         self.assertEqual(self.at.number_input(key="novo_estrada").proto.default, 12.0)
 
+    def test_exemplo_do_destino_e_lido_certo_pelo_servico(self):
+        # "Praça Mauá, Centro" vira Praça Floriano no serviço de endereços; com a cidade, ele acerta.
+        self.assertEqual(self.at.text_input(key="destino_txt").placeholder, "Ex.: Praça Mauá, Rio de Janeiro")
+
     def test_comeca_sem_total(self):
         self.assertEqual(self.total(), [])
         self.assertTrue(any("Digite a origem e o destino" in m.value for m in self.at.markdown))
