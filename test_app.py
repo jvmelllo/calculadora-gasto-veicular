@@ -70,6 +70,20 @@ class App(unittest.TestCase):
         self.par.assert_not_called()
         self.assertIn("Preencha a origem e o destino", self.at.warning[0].value)
 
+    def test_pedagio_lembrado_sem_rota_nao_mostra_total(self):
+        # Com a praça lembrada, a página abre sem destino: o total ainda não existe.
+        self.at.multiselect(key="pracas_sel").select("linha-amarela").run()
+        self.assertEqual(self.total(), [])
+        self.assertTrue(any("Digite a origem e o destino" in m.value for m in self.at.markdown))
+
+    def test_observacao_da_praca_nao_vira_formula(self):
+        # Dois "R$" na mesma legenda viram fórmula (LaTeX) no Markdown se o cifrão não tiver escape.
+        self.at.multiselect(key="pracas_sel").select("linha-amarela").run()
+        legendas = [c.value for c in self.at.caption if "Linha Amarela" in c.value]
+        self.assertTrue(legendas)
+        for texto in legendas:
+            self.assertNotRegex(texto, r"(?<!\\)\$")
+
     def test_funciona_sem_memoria_do_navegador(self):
         # O AppTest não executa JavaScript: é como um navegador que não devolve as preferências.
         self.assertFalse(self.at.session_state["prefs_carregadas"])

@@ -180,7 +180,8 @@ valor_pedagio = pedagio.total_pedagio(selecionadas, ss.fim_de_semana, ss.ida_vol
 
 # --- Resultado ---------------------------------------------------------------
 with st.container(border=True, key="resultado"):
-    if ss.distancia <= 0 and (valor_pedagio <= 0 or ss.erro_rota):
+    # Sem distância ainda não há viagem; o pedágio sozinho continua visível no título da seção Pedágio.
+    if ss.distancia <= 0:
         st.markdown("Digite a origem e o destino para ver o custo da viagem.")
     else:
         try:
@@ -274,7 +275,7 @@ with st.expander(f"Pedágio · {resumo_pedagio}", key="exp_pedagio"):
     )
     for x in selecionadas:
         if x.observacao:
-            st.caption(f"**{x.nome}:** {x.observacao}")
+            st.caption(_md(f"**{x.nome}:** {x.observacao}"))
     if st.toggle("Ver tarifas, fontes e vigência", key="ver_tarifas"):
         st.caption(
             "Carro de passeio (categoria 1). Tarifas mudam todo ano: confira a fonte antes de viajar. "
