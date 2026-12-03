@@ -3,6 +3,7 @@ import io
 import json
 import os
 import tempfile
+import time
 import unittest
 import urllib.error
 from pathlib import Path
@@ -267,6 +268,53 @@ class RotaDeReserva(unittest.TestCase):
 
         with self.assertRaisesRegex(r.ErroRota, "502"):
             r.calcular_rota(self.A, self.B, "k", requisitar)
+
+
+class ServicoLento(ServicoFalso):
+    """Cada consulta demora 0,3 s, para medir se as buscas correm ao mesmo tempo."""
+
+    def __call__(self, metodo, url, **kw):
+        time.sleep(0.3)
+        return super().__call__(metodo, url, **kw)
+
+
+class BuscaEmPar(unittest.TestCase):
+    def test_devolve_na_ordem_origem_destino(self):
+        o, d = r.geocodificar_par("casa", "centro", CHAVE, ServicoFalso())
+        self.assertIn("Tijuca", o.nome)
+        self.assertIn("Centro", d.nome)
+
+    def test_buscas_correm_ao_mesmo_tempo(self):
+        t0 = time.perf_counter()
+        r.geocodificar_par("casa", "centro", CHAVE, ServicoLento())
+        self.assertLess(time.perf_counter() - t0, 0.5)  # em sequência levaria 0,6 s
+
+    def test_erro_da_origem_tem_prioridade(self):
+        with self.assertRaises(r.ErroRota) as ctx:
+            r.geocodificar_par("lugar nenhum", "outro nenhum", CHAVE, ServicoFalso())
+        self.assertIn("lugar nenhum", str(ctx.exception))
+
+    def test_erro_do_destino(self):
+        with self.assertRaises(r.ErroRota) as ctx:
+            r.geocodificar_par("casa", "outro nenhum", CHAVE, ServicoFalso())
+        self.assertIn("outro nenhum", str(ctx.exception))
+
+    def test_nominatim_espera_um_segundo_entre_consultas(self):
+        relogio = [100.0]
+        esperas = []
+
+        def dormir(segundos):
+            esperas.append(segundos)
+            relogio[0] += segundos
+
+        def servico(*a, **k):
+            return [{"display_name": "X", "lon": "-43.2", "lat": "-22.9"}]
+
+        with mock.patch.object(r, "_agora", lambda: relogio[0]),                 mock.patch.object(r, "_dormir", dormir),                 mock.patch.object(r, "_nominatim_ultimo", 0.0):
+            r._geocodificar_nominatim("a", servico)
+            r._geocodificar_nominatim("b", servico)
+        self.assertEqual(len(esperas), 1)
+        self.assertAlmostEqual(esperas[0], 1.0)
 
 
 if __name__ == "__main__":

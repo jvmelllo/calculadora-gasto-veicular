@@ -15,9 +15,12 @@ from __future__ import annotations
 import json
 import os
 import re
+import threading
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -35,6 +38,13 @@ NOMINATIM_URL = "https://nominatim.openstreetmap.org/search"
 RJ_LON_MIN, RJ_LON_MAX = -44.9, -40.9
 RJ_LAT_MIN, RJ_LAT_MAX = -23.4, -20.7
 FOCO_LON, FOCO_LAT = -43.1729, -22.9068
+
+# Política do Nominatim: no máximo 1 consulta por segundo. A trava vale também para as buscas em paralelo.
+_INTERVALO_NOMINATIM = 1.0
+_nominatim_trava = threading.Lock()
+_nominatim_ultimo = 0.0
+_agora = time.monotonic
+_dormir = time.sleep
 
 _PADRAO_COORDENADAS = re.compile(r"^\s*(-?\d{1,2}\.\d+)\s*[,;]\s*(-?\d{1,3}\.\d+)\s*$")
 
@@ -186,8 +196,26 @@ def geocodificar(texto: str, chave: str, requisitar=None) -> Local:
     return Local(str(nome), float(lon), float(lat))
 
 
+def geocodificar_par(origem: str, destino: str, chave: str, requisitar=None) -> tuple[Local, Local]:
+    """Busca origem e destino ao mesmo tempo. Se as duas falharem, vale o erro da origem."""
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        futuro_origem = executor.submit(geocodificar, origem, chave, requisitar)
+        futuro_destino = executor.submit(geocodificar, destino, chave, requisitar)
+        return futuro_origem.result(), futuro_destino.result()
+
+
+def _esperar_vez_do_nominatim() -> None:
+    global _nominatim_ultimo
+    with _nominatim_trava:
+        decorrido = _agora() - _nominatim_ultimo
+        if decorrido < _INTERVALO_NOMINATIM:
+            _dormir(_INTERVALO_NOMINATIM - decorrido)
+        _nominatim_ultimo = _agora()
+
+
 def _geocodificar_nominatim(texto: str, requisitar) -> Local:
     """Busca de reserva. Política de uso do Nominatim: identificar o app e no máximo 1 consulta por segundo."""
+    _esperar_vez_do_nominatim()
     dados = requisitar(
         "GET",
         NOMINATIM_URL,
