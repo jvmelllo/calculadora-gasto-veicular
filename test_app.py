@@ -1,5 +1,6 @@
 """Testes da página (Streamlit AppTest). O serviço de rotas é simulado."""
 
+import sys
 import unittest
 from unittest import mock
 
@@ -11,6 +12,7 @@ import rota as r
 
 A = r.Local("Camorim, Rio de Janeiro", -43.42, -22.97)
 B = r.Local("Maracanã, Rio de Janeiro", -43.23, -22.91)
+C = r.Local("Barra da Tijuca, Rio de Janeiro", -43.36, -23.0)
 TOTAL = "Custo total da viagem"
 
 
@@ -27,6 +29,8 @@ class App(unittest.TestCase):
             p = mock.patch(alvo, novo)
             p.start()
             self.addCleanup(p.stop)
+        # O registro do componente pertence a cada execução de teste: reimportar o módulo o registra de novo.
+        sys.modules.pop("navegador", None)
         self.at = AppTest.from_file("app.py", default_timeout=15).run()
 
     def preencher(self, origem="Camorim", destino="Maracanã"):
@@ -89,6 +93,35 @@ class App(unittest.TestCase):
         self.assertFalse(self.at.session_state["prefs_carregadas"])
         self.preencher()
         self.assertEqual(self.total(), [self.esperado()])
+        self.assertFalse(self.at.exception)
+
+    def interromper_na_primeira_consulta(self, destino, resposta):
+        """Mexer em outro campo durante a consulta faz o Streamlit interromper a execução."""
+        interrompeu = []
+
+        def par(origem, destino_, chave):
+            if destino_ == destino and not interrompeu:
+                interrompeu.append(True)
+                st.rerun()
+            if isinstance(resposta, Exception):
+                raise resposta
+            return resposta
+
+        self.par.side_effect = par
+        self.at.text_input(key="destino_txt").set_value(destino).run()
+        self.assertTrue(interrompeu)
+
+    def test_consulta_interrompida_nao_deixa_a_viagem_anterior(self):
+        self.preencher()
+        self.interromper_na_primeira_consulta("Barra", (A, C))
+        self.assertTrue(any("Barra da Tijuca" in c.value for c in self.at.caption))
+        self.assertFalse(any("Maracanã, Rio" in c.value for c in self.at.caption))
+
+    def test_consulta_interrompida_que_falha_mostra_o_erro(self):
+        self.preencher()
+        self.interromper_na_primeira_consulta("Lugar nenhum", r.ErroRota("Endereço não encontrado no RJ."))
+        self.assertEqual(self.total(), [])
+        self.assertTrue(self.at.error)
 
     def test_resumos_nos_titulos(self):
         def rotulos():

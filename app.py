@@ -155,17 +155,21 @@ origem = ss.origem_txt.strip()
 destino = ss.destino_txt.strip()
 if origem and destino:
     if clicou or (origem, destino) != ss.par_consultado:
-        ss.par_consultado = (origem, destino)
+        # Mexer em outro campo durante a consulta interrompe esta execução. Por isso o par só é
+        # marcado como consultado depois que o resultado (ou o erro) já foi guardado: senão a
+        # próxima execução não consultaria de novo e a tela ficaria com a viagem anterior.
         try:
             with st.spinner("Calculando a rota..."):
-                ss.rota = consultar_rota(origem, destino)
+                nova_rota = consultar_rota(origem, destino)
         except r.ErroRota as erro:
             ss.rota = None
             ss.distancia = 0.0
             ss.erro_rota = str(erro)
         else:
-            ss.distancia = round(float(ss.rota[2].distancia_km), 1)
+            ss.rota = nova_rota
+            ss.distancia = round(float(nova_rota[2].distancia_km), 1)
             ss.erro_rota = None
+        ss.par_consultado = (origem, destino)
 else:
     ss.par_consultado = None
     ss.erro_rota = None
