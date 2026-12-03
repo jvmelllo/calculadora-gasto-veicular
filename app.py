@@ -8,6 +8,9 @@ Reaproveita combustivel.py (cálculo) e rota.py (endereço -> distância e tempo
 
 from __future__ import annotations
 
+import importlib
+from pathlib import Path
+
 import pandas as pd
 import pydeck as pdk
 import streamlit as st
@@ -17,6 +20,14 @@ import navegador as nav
 import pedagio
 import preferencias as pref
 import rota as r
+
+# Publicar no Streamlit Cloud troca os arquivos, mas o servidor pode manter na memória a versão antiga
+# dos módulos já importados (só o app.py é relido a cada execução). Cada módulo anota a data do próprio
+# arquivo ao carregar; se ela não bate com a do disco (ou falta, em versões antigas), ele é recarregado.
+# O navegador.py fica de fora: recarregá-lo registraria o componente de novo.
+for _modulo in (comb, pedagio, r, pref):
+    if getattr(_modulo, "_MTIME_CARREGADO", None) != Path(_modulo.__file__).stat().st_mtime:
+        importlib.reload(_modulo)
 
 st.set_page_config(page_title="Calculadora de gasto veicular", page_icon="⛽", layout="wide")
 

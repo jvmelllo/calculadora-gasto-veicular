@@ -7,8 +7,13 @@ Por isso cada campo é conferido sozinho: o que não passar é ignorado e a pág
 from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
+from pathlib import Path
 
 import combustivel as comb
+
+# Data do arquivo quando este módulo foi carregado: o app.py compara com a do arquivo em disco para
+# perceber quando o servidor ficou com uma versão antiga na memória (veja app.py).
+_MTIME_CARREGADO = Path(__file__).stat().st_mtime
 
 # Nomes iguais às chaves de st.session_state usadas pelos campos da página.
 CAMPOS = ("origem_txt", "preco", "ida_volta", "veiculo", "percurso", "unidade", "consumo", "pracas_sel")

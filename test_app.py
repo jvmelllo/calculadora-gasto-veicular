@@ -3,6 +3,7 @@
 import json
 import sys
 import unittest
+from dataclasses import dataclass
 from unittest import mock
 
 import streamlit as st
@@ -117,6 +118,25 @@ class App(unittest.TestCase):
     def test_exemplo_do_destino_e_lido_certo_pelo_servico(self):
         # "Praça Mauá, Centro" vira Praça Floriano no serviço de endereços; com a cidade, ele acerta.
         self.assertEqual(self.at.text_input(key="destino_txt").placeholder, "Ex.: Praça Mauá, Rio de Janeiro")
+
+    def test_modulo_antigo_na_memoria_e_recarregado(self):
+        # No Streamlit Cloud, publicar troca os arquivos, mas o servidor pode manter na memória a versão
+        # antiga de pedagio.py (sem o local das praças): o mapa quebrava com AttributeError.
+        import pedagio
+
+        @dataclass(frozen=True)
+        class PracaAntiga:
+            id: str
+            nome: str
+            tarifa: float | None
+
+        with mock.patch.object(pedagio, "Praca", PracaAntiga), \
+                mock.patch.object(pedagio, "carregar_pracas", lambda *a, **k: [PracaAntiga("x", "X", 1.0)]), \
+                mock.patch.object(pedagio, "_MTIME_CARREGADO", 0.0, create=True):
+            sys.modules.pop("navegador", None)  # novo AppTest: o componente precisa ser registrado de novo
+            at = AppTest.from_file("app.py", default_timeout=15).run()
+        self.assertFalse(at.exception)
+        self.assertEqual(len(at.get("deck_gl_json_chart")), 1)
 
     def test_comeca_sem_total(self):
         self.assertEqual(self.total(), [])

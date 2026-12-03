@@ -24,6 +24,10 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
 
+# Data do arquivo quando este módulo foi carregado: o app.py compara com a do arquivo em disco para
+# perceber quando o servidor ficou com uma versão antiga na memória (veja app.py).
+_MTIME_CARREGADO = Path(__file__).stat().st_mtime
+
 # Desde 24/11/2026 o openrouteservice só responde em api.heigit.org (api.openrouteservice.org devolve 410).
 # A mesma chave vale nos endereços novos.
 BASE_URL = "https://api.heigit.org"
