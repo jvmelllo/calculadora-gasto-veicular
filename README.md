@@ -15,6 +15,7 @@ https://calculadora-gasto-veicular-rj.streamlit.app/
 - **Pedágio:** você escolhe as praças do trajeto, e a tarifa entra no total. Cada praça tem fonte e data de vigência, e as que cobram em um só sentido contam uma vez na ida e volta.
 - **Veículos:** base com o Fiesta 2014 e a opção de incluir outros carros pelo consumo.
 - **Três formas de usar:** interface web (Streamlit), terminal e planilha Excel.
+- **Memória no navegador:** a página lembra, no seu navegador, a origem, o preço, o veículo e as praças da última consulta. Nada fica guardado no servidor.
 
 ## Como rodar
 
