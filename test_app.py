@@ -1,5 +1,6 @@
 """Testes da página (Streamlit AppTest). O serviço de rotas é simulado."""
 
+import json
 import sys
 import unittest
 from unittest import mock
@@ -14,6 +15,11 @@ A = r.Local("Camorim, Rio de Janeiro", -43.42, -22.97)
 B = r.Local("Maracanã, Rio de Janeiro", -43.23, -22.91)
 C = r.Local("Barra da Tijuca, Rio de Janeiro", -43.36, -23.0)
 TOTAL = "Custo total da viagem"
+TRAJETO = ((-43.42, -22.97), (-43.30, -22.94), (-43.23, -22.91))
+URL_INMETRO = (
+    "https://www.gov.br/inmetro/pt-br/assuntos/avaliacao-da-conformidade/programa-brasileiro-de-etiquetagem/"
+    "tabelas-de-eficiencia-energetica/veiculos-automotivos-pbe-veicular"
+)
 
 
 class App(unittest.TestCase):
@@ -23,7 +29,7 @@ class App(unittest.TestCase):
         for alvo, novo in (
             ("rota.carregar_chave", mock.Mock(return_value="X")),
             ("rota.geocodificar_par", self.par),
-            ("rota.calcular_rota", mock.Mock(return_value=r.Rota(28.9, 30))),
+            ("rota.calcular_rota", mock.Mock(return_value=r.Rota(28.9, 30, TRAJETO))),
             ("viagem.carregar_config", mock.Mock(return_value={"origem": "Rua Secreta, 1"})),
         ):
             p = mock.patch(alvo, novo)
@@ -43,6 +49,39 @@ class App(unittest.TestCase):
     def esperado(self, km=28.9, preco=6.5, pedagio=0.0):
         custo = comb.calcular_combustivel(km, self.at.session_state["consumo"], preco, False).custo
         return comb.brl(custo + pedagio)
+
+    def mapa(self):
+        mapas = self.at.get("deck_gl_json_chart")
+        self.assertEqual(len(mapas), 1)
+        return json.loads(mapas[0].proto.json)
+
+    def camadas(self, tipo):
+        return [c for c in self.mapa()["layers"] if c["@@type"] == tipo]
+
+    def test_mapa_ja_aparece_antes_da_rota(self):
+        self.assertEqual(self.mapa()["layers"], [])
+
+    def test_mapa_traca_o_caminho_da_rota(self):
+        self.preencher()
+        caminho = self.camadas("PathLayer")[0]["data"][0]["path"]
+        self.assertEqual(caminho, [list(ponto) for ponto in TRAJETO])
+
+    def test_origem_e_destino_com_pontos_grandes(self):
+        self.preencher()
+        pontos = self.camadas("ScatterplotLayer")[0]
+        self.assertEqual(len(pontos["data"]), 2)
+        self.assertGreaterEqual(pontos["radiusMinPixels"], 9)
+
+    def test_incluir_veiculo_em_destaque_com_link_do_inmetro(self):
+        botao = [b for b in self.at.get("popover") if b.proto.popover.label == "Incluir veículo"]
+        self.assertEqual(botao[0].proto.popover.type, "primary")
+        self.assertIn(URL_INMETRO, [link.proto.url for link in self.at.get("link_button")])
+
+    def test_consumo_do_veiculo_novo_comeca_em_10_e_12(self):
+        # O painel "Incluir veículo" só monta os campos quando é aberto, e aí vale o padrão do campo,
+        # não o valor guardado na sessão. Por isso o padrão precisa ser o valor sugerido.
+        self.assertEqual(self.at.number_input(key="novo_cidade").proto.default, 10.0)
+        self.assertEqual(self.at.number_input(key="novo_estrada").proto.default, 12.0)
 
     def test_comeca_sem_total(self):
         self.assertEqual(self.total(), [])

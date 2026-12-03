@@ -9,6 +9,7 @@ Reaproveita combustivel.py (cálculo) e rota.py (endereço -> distância e tempo
 from __future__ import annotations
 
 import pandas as pd
+import pydeck as pdk
 import streamlit as st
 
 import combustivel as comb
@@ -17,7 +18,7 @@ import pedagio
 import preferencias as pref
 import rota as r
 
-st.set_page_config(page_title="Calculadora de gasto veicular", page_icon="⛽", layout="centered")
+st.set_page_config(page_title="Calculadora de gasto veicular", page_icon="⛽", layout="wide")
 
 st.markdown(
     """
@@ -26,6 +27,8 @@ st.markdown(
       /* some a dica "Press Enter to apply" dentro dos campos */
       [data-testid="InputInstructions"] { display: none !important; }
       h1 { font-size: 1.9rem !important; }
+      /* página larga para o mapa caber ao lado, mas com o conteúdo centralizado */
+      [data-testid="stMainBlockContainer"] { max-width: 1320px; margin: 0 auto; }
       /* o custo total é a resposta da página: maior e na cor do tema */
       .st-key-resultado [data-testid="stMetricValue"] { font-size: 3rem; font-weight: 700; color: #6D4AFF; }
     </style>
@@ -111,8 +114,6 @@ if "inicializado" not in ss:
     ss.pracas_sel = []
     ss.fim_de_semana = False
     ss.novo_nome = ""
-    ss.novo_cidade = 10.0
-    ss.novo_estrada = 12.0
     ss.prefs_carregadas = False  # vira True quando o navegador devolve o que tinha salvo
     ss.inicializado = True
 
@@ -133,187 +134,226 @@ def _md(texto: str) -> str:
     return texto.replace("$", "\\$")
 
 
+URL_INMETRO = (
+    "https://www.gov.br/inmetro/pt-br/assuntos/avaliacao-da-conformidade/programa-brasileiro-de-etiquetagem/"
+    "tabelas-de-eficiencia-energetica/veiculos-automotivos-pbe-veicular"
+)
+VERDE, VERMELHO, ROXO = [33, 195, 84], [255, 75, 75], [109, 74, 255]
+VISTA_RIO = pdk.ViewState(latitude=-22.92, longitude=-43.35, zoom=9.5)
+
+
+def _mapa(rota) -> pdk.Deck:
+    """Mapa do Rio; com rota, o caminho calculado e os pontos de origem e destino."""
+    if not rota:
+        return pdk.Deck(layers=[], initial_view_state=VISTA_RIO, map_style="light")
+    local_origem, local_destino, trajeto = rota
+    pontos = [[local_origem.lon, local_origem.lat], [local_destino.lon, local_destino.lat]]
+    caminho = [list(ponto) for ponto in trajeto.trajeto]
+    camadas = []
+    if caminho:
+        camadas.append(pdk.Layer(
+            "PathLayer", data=[{"path": caminho}], get_path="path", get_color=ROXO,
+            width_min_pixels=5, cap_rounded=True, joint_rounded=True,
+        ))
+    camadas.append(pdk.Layer(
+        "ScatterplotLayer",
+        data=[
+            {"posicao": pontos[0], "nome": "Origem", "cor": VERDE},
+            {"posicao": pontos[1], "nome": "Destino", "cor": VERMELHO},
+        ],
+        get_position="posicao", get_fill_color="cor", get_line_color=[255, 255, 255],
+        stroked=True, line_width_min_pixels=3, get_radius=80, radius_min_pixels=10, radius_max_pixels=16,
+        pickable=True,
+    ))
+    vista = pdk.data_utils.compute_view(caminho or pontos, view_proportion=1)
+    return pdk.Deck(layers=camadas, initial_view_state=vista, map_style="light", tooltip={"text": "{nome}"})
+
+
 st.title("Calculadora de gasto veicular")
 st.caption("Rio de Janeiro · distância e tempo pela rota, custo pelo consumo do seu carro")
 
-# --- Topo: o que muda a cada consulta ---------------------------------------
-col_origem, col_destino = st.columns(2)
-col_origem.text_input(
-    "Origem", key="origem_txt", placeholder="Ex.: Rua Visconde de Pirajá, 500, Ipanema"
-)
-col_destino.text_input("Destino", key="destino_txt", placeholder="Ex.: Praça Mauá, Centro")
-with st.container(horizontal=True, vertical_alignment="bottom"):
-    st.number_input(
-        "Preço do litro (R$)", min_value=0.0, step=0.01, format="%.2f", key="preco", width=200,
-        help="Valor de exemplo: troque pelo preço do posto.",
+col_esquerda, col_mapa = st.columns([3, 2], gap="large")
+
+with col_esquerda:
+    # --- Topo: o que muda a cada consulta ---------------------------------------
+    col_origem, col_destino = st.columns(2)
+    col_origem.text_input(
+        "Origem", key="origem_txt", placeholder="Ex.: Rua Visconde de Pirajá, 500, Ipanema"
     )
-    st.toggle("Ida e volta", key="ida_volta")
-    clicou = st.button("Calcular", type="primary", key="calcular")
+    col_destino.text_input("Destino", key="destino_txt", placeholder="Ex.: Praça Mauá, Centro")
+    with st.container(horizontal=True, vertical_alignment="bottom"):
+        st.number_input(
+            "Preço do litro (R$)", min_value=0.0, step=0.01, format="%.2f", key="preco", width=200,
+            help="Valor de exemplo: troque pelo preço do posto.",
+        )
+        st.toggle("Ida e volta", key="ida_volta")
+        clicou = st.button("Calcular", type="primary", key="calcular")
 
-# A rota é consultada sozinha quando origem e destino mudam; "Calcular" força uma nova tentativa.
-origem = ss.origem_txt.strip()
-destino = ss.destino_txt.strip()
-if origem and destino:
-    if clicou or (origem, destino) != ss.par_consultado:
-        # Mexer em outro campo durante a consulta interrompe esta execução. Por isso o par só é
-        # marcado como consultado depois que o resultado (ou o erro) já foi guardado: senão a
-        # próxima execução não consultaria de novo e a tela ficaria com a viagem anterior.
-        try:
-            with st.spinner("Calculando a rota..."):
-                nova_rota = consultar_rota(origem, destino)
-        except r.ErroRota as erro:
-            ss.rota = None
-            ss.distancia = 0.0
-            ss.erro_rota = str(erro)
-        else:
-            ss.rota = nova_rota
-            ss.distancia = round(float(nova_rota[2].distancia_km), 1)
-            ss.erro_rota = None
-        ss.par_consultado = (origem, destino)
-else:
-    ss.par_consultado = None
-    ss.erro_rota = None
-    if clicou:
-        st.warning("Preencha a origem e o destino.")
-if ss.erro_rota:
-    st.error(ss.erro_rota)
-
-ss.pracas_sel = [i for i in ss.pracas_sel if i in PRACAS_COM_TARIFA]  # ids que sumiram do cadastro
-selecionadas = [PRACAS_COM_TARIFA[i] for i in ss.pracas_sel]
-valor_pedagio = pedagio.total_pedagio(selecionadas, ss.fim_de_semana, ss.ida_volta)
-
-# --- Resultado ---------------------------------------------------------------
-with st.container(border=True, key="resultado"):
-    # Sem distância ainda não há viagem; o pedágio sozinho continua visível no título da seção Pedágio.
-    if ss.distancia <= 0:
-        st.markdown("Digite a origem e o destino para ver o custo da viagem.")
+    # A rota é consultada sozinha quando origem e destino mudam; "Calcular" força uma nova tentativa.
+    origem = ss.origem_txt.strip()
+    destino = ss.destino_txt.strip()
+    if origem and destino:
+        if clicou or (origem, destino) != ss.par_consultado:
+            # Mexer em outro campo durante a consulta interrompe esta execução. Por isso o par só é
+            # marcado como consultado depois que o resultado (ou o erro) já foi guardado: senão a
+            # próxima execução não consultaria de novo e a tela ficaria com a viagem anterior.
+            try:
+                with st.spinner("Calculando a rota..."):
+                    nova_rota = consultar_rota(origem, destino)
+            except r.ErroRota as erro:
+                ss.rota = None
+                ss.distancia = 0.0
+                ss.erro_rota = str(erro)
+            else:
+                ss.rota = nova_rota
+                ss.distancia = round(float(nova_rota[2].distancia_km), 1)
+                ss.erro_rota = None
+            ss.par_consultado = (origem, destino)
     else:
-        try:
-            km_l = comb.consumo_para_km_l(ss.consumo, ss.unidade)
-            res = comb.calcular_combustivel(ss.distancia, km_l, ss.preco, ss.ida_volta)
-        except comb.EntradaInvalida as erro:
-            st.error(str(erro))
+        ss.par_consultado = None
+        ss.erro_rota = None
+        if clicou:
+            st.warning("Preencha a origem e o destino.")
+    if ss.erro_rota:
+        st.error(ss.erro_rota)
+
+    ss.pracas_sel = [i for i in ss.pracas_sel if i in PRACAS_COM_TARIFA]  # ids que sumiram do cadastro
+    selecionadas = [PRACAS_COM_TARIFA[i] for i in ss.pracas_sel]
+    valor_pedagio = pedagio.total_pedagio(selecionadas, ss.fim_de_semana, ss.ida_volta)
+
+    # --- Resultado ---------------------------------------------------------------
+    with st.container(border=True, key="resultado"):
+        # Sem distância ainda não há viagem; o pedágio sozinho continua visível no título da seção Pedágio.
+        if ss.distancia <= 0:
+            st.markdown("Digite a origem e o destino para ver o custo da viagem.")
         else:
-            st.metric("Custo total da viagem", comb.brl(res.custo + valor_pedagio))
-            partes = [
-                f"Combustível **{comb.brl(res.custo)}**",
-                f"Pedágio **{comb.brl(valor_pedagio)}**",
-                f"{comb.numero_br(res.distancia_km, 1)} km",
-            ]
-            # O tempo só vale enquanto a distância for a da rota calculada.
-            if ss.rota and round(ss.distancia, 1) == round(ss.rota[2].distancia_km, 1):
-                partes.append(r.formatar_duracao(ss.rota[2].duracao_min * (2 if ss.ida_volta else 1)))
-            st.markdown(_md(" · ".join(partes)))
-            st.caption(_md(f"{comb.numero_br(res.litros)} l · {comb.brl(res.custo_por_km)} por km"))
-            if ss.rota:
-                st.caption(f"{ss.rota[0].nome}  →  {ss.rota[1].nome}")
-            if ss.ida_volta and selecionadas:
-                st.caption(
-                    "Pedágio de ida e volta: praças dos dois sentidos contam 2×; as que cobram "
-                    "só em um sentido contam 1×."
-                )
-            st.caption("Tempo estimado sem trânsito. O consumo real do carro varia com o uso.")
-
-# --- Ajustes que raramente mudam: recolhidos, com resumo no título ----------
-rotulo_veiculo = (
-    f"Veículo, consumo e distância · {VEICULOS[ss.veiculo]['nome']} · "
-    f"{comb.numero_br(ss.consumo)} {ss.unidade} · {comb.numero_br(ss.distancia, 1)} km"
-)
-with st.expander(rotulo_veiculo, key="exp_veiculo"):
-    st.number_input(
-        "Distância (km)", min_value=0.0, step=0.1, format="%.1f", key="distancia",
-        help="Preenchida pela rota, mas você pode digitar qualquer valor.",
-    )
-    col_veiculo, col_percurso = st.columns([3, 2])
-    col_veiculo.selectbox(
-        "Veículo", list(VEICULOS), format_func=lambda k: VEICULOS[k]["nome"],
-        key="veiculo", on_change=_preencher_consumo,
-    )
-    col_percurso.selectbox(
-        "Percurso", comb.PERCURSOS, format_func=str.capitalize,
-        key="percurso", on_change=_preencher_consumo,
-    )
-    campo_consumo, campo_unidade = st.columns([3, 2])
-    campo_consumo.number_input(
-        "Consumo médio", min_value=0.01, step=0.01, format="%.2f", key="consumo"
-    )
-    campo_unidade.selectbox(
-        "Unidade", comb.UNIDADES_CONSUMO, key="unidade", on_change=_trocar_unidade
-    )
-    st.caption(f"De onde vem o consumo: {VEICULOS[ss.veiculo].get('fonte', 'sem fonte registrada.')}")
-
-    with st.popover("Incluir veículo"):
-        st.markdown(
-            "Procure o consumo (gasolina, em km/l), por exemplo na tabela PBE Veicular do "
-            "[Inmetro](https://www.gov.br/inmetro), e preencha abaixo."
-        )
-        with st.form("form_veiculo"):
-            st.text_input("Nome do veículo", key="novo_nome", placeholder="Ex.: Fiat Argo 1.3 2020")
-            c_cidade, c_estrada = st.columns(2)
-            c_cidade.number_input(
-                "Consumo na cidade (km/l)", min_value=0.01, step=0.01, format="%.2f", key="novo_cidade"
-            )
-            c_estrada.number_input(
-                "Consumo na estrada (km/l)", min_value=0.01, step=0.01, format="%.2f", key="novo_estrada"
-            )
-            st.form_submit_button("Incluir veículo", on_click=_adicionar_veiculo)
-    resposta = ss.pop("msg_veiculo", None)
-    if resposta:
-        (st.success if resposta[0] == "ok" else st.error)(resposta[1])
-
-if not selecionadas:
-    resumo_pedagio = "nenhuma praça"
-elif len(selecionadas) == 1:
-    resumo_pedagio = f"{selecionadas[0].nome} · {comb.brl(valor_pedagio)}"
-else:
-    resumo_pedagio = f"{len(selecionadas)} praças · {comb.brl(valor_pedagio)}"
-with st.expander(f"Pedágio · {resumo_pedagio}", key="exp_pedagio"):
-    col_pracas, col_fds = st.columns([4, 2])
-    col_pracas.multiselect(
-        "Praças no trajeto", list(PRACAS_COM_TARIFA), format_func=lambda i: PRACAS_COM_TARIFA[i].nome,
-        key="pracas_sel", placeholder="Escolha as praças por onde você vai passar",
-    )
-    col_fds.toggle(
-        "Fim de semana ou feriado", key="fim_de_semana",
-        help="Algumas praças, como as da Rio–Santos, cobram mais nesses dias.",
-    )
-    for x in selecionadas:
-        if x.observacao:
-            st.caption(_md(f"**{x.nome}:** {x.observacao}"))
-    if st.toggle("Ver tarifas, fontes e vigência", key="ver_tarifas"):
-        st.caption(
-            "Carro de passeio (categoria 1). Tarifas mudam todo ano: confira a fonte antes de viajar. "
-            "Praças \"a confirmar\" não entram no cálculo."
-        )
-        st.dataframe(
-            pd.DataFrame(
-                [
-                    {
-                        "Praça": x.nome,
-                        "Carro": comb.brl(x.tarifa) if x.tarifa is not None else "a confirmar",
-                        "Fim de semana": comb.brl(x.tarifa_fim_de_semana) if x.tarifa_fim_de_semana is not None else "—",
-                        "Cobra em": "um sentido" if x.um_sentido else "dois sentidos",
-                        "Vigência": x.vigencia or "—",
-                        "Fonte": x.fonte,
-                        "Observação": x.observacao,
-                    }
-                    for x in PRACAS
+            try:
+                km_l = comb.consumo_para_km_l(ss.consumo, ss.unidade)
+                res = comb.calcular_combustivel(ss.distancia, km_l, ss.preco, ss.ida_volta)
+            except comb.EntradaInvalida as erro:
+                st.error(str(erro))
+            else:
+                st.metric("Custo total da viagem", comb.brl(res.custo + valor_pedagio))
+                partes = [
+                    f"Combustível **{comb.brl(res.custo)}**",
+                    f"Pedágio **{comb.brl(valor_pedagio)}**",
+                    f"{comb.numero_br(res.distancia_km, 1)} km",
                 ]
-            ),
-            hide_index=True,
-        )
+                # O tempo só vale enquanto a distância for a da rota calculada.
+                if ss.rota and round(ss.distancia, 1) == round(ss.rota[2].distancia_km, 1):
+                    partes.append(r.formatar_duracao(ss.rota[2].duracao_min * (2 if ss.ida_volta else 1)))
+                st.markdown(_md(" · ".join(partes)))
+                st.caption(_md(f"{comb.numero_br(res.litros)} l · {comb.brl(res.custo_por_km)} por km"))
+                if ss.rota:
+                    st.caption(f"{ss.rota[0].nome}  →  {ss.rota[1].nome}")
+                if ss.ida_volta and selecionadas:
+                    st.caption(
+                        "Pedágio de ida e volta: praças dos dois sentidos contam 2×; as que cobram "
+                        "só em um sentido contam 1×."
+                    )
+                st.caption("Tempo estimado sem trânsito. O consumo real do carro varia com o uso.")
 
-if ss.rota:
-    local_origem, local_destino, _ = ss.rota
-    with st.expander("Mapa", key="exp_mapa"):
-        st.map(
-            pd.DataFrame(
-                {
-                    "lat": [local_origem.lat, local_destino.lat],
-                    "lon": [local_origem.lon, local_destino.lon],
-                }
-            )
+    # --- Ajustes que raramente mudam: recolhidos, com resumo no título ----------
+    rotulo_veiculo = (
+        f"Veículo, consumo e distância · {VEICULOS[ss.veiculo]['nome']} · "
+        f"{comb.numero_br(ss.consumo)} {ss.unidade} · {comb.numero_br(ss.distancia, 1)} km"
+    )
+    with st.expander(rotulo_veiculo, key="exp_veiculo"):
+        st.number_input(
+            "Distância (km)", min_value=0.0, step=0.1, format="%.1f", key="distancia",
+            help="Preenchida pela rota, mas você pode digitar qualquer valor.",
         )
+        col_veiculo, col_percurso = st.columns([3, 2])
+        col_veiculo.selectbox(
+            "Veículo", list(VEICULOS), format_func=lambda k: VEICULOS[k]["nome"],
+            key="veiculo", on_change=_preencher_consumo,
+        )
+        col_percurso.selectbox(
+            "Percurso", comb.PERCURSOS, format_func=str.capitalize,
+            key="percurso", on_change=_preencher_consumo,
+        )
+        campo_consumo, campo_unidade = st.columns([3, 2])
+        campo_consumo.number_input(
+            "Consumo médio", min_value=0.01, step=0.01, format="%.2f", key="consumo"
+        )
+        campo_unidade.selectbox(
+            "Unidade", comb.UNIDADES_CONSUMO, key="unidade", on_change=_trocar_unidade
+        )
+        st.caption(f"De onde vem o consumo: {VEICULOS[ss.veiculo].get('fonte', 'sem fonte registrada.')}")
+
+        with st.popover("Incluir veículo", type="primary", icon=":material/add:"):
+            st.markdown(
+                "Encontre o consumo do seu carro (gasolina, em km/l, na cidade e na estrada) "
+                "na tabela oficial do Inmetro e preencha abaixo."
+            )
+            st.link_button(
+                "Consultar a tabela do Inmetro (PBE Veicular)", URL_INMETRO, icon=":material/open_in_new:"
+            )
+            st.caption("A tabela tem um arquivo por ano: abra o do ano do seu carro e procure a marca e o modelo.")
+            with st.form("form_veiculo"):
+                st.text_input("Nome do veículo", key="novo_nome", placeholder="Ex.: Fiat Argo 1.3 2020")
+                c_cidade, c_estrada = st.columns(2)
+                c_cidade.number_input(
+                    "Consumo na cidade (km/l)", min_value=0.01, value=10.0, step=0.01, format="%.2f", key="novo_cidade"
+                )
+                c_estrada.number_input(
+                    "Consumo na estrada (km/l)", min_value=0.01, value=12.0, step=0.01, format="%.2f", key="novo_estrada"
+                )
+                st.form_submit_button("Incluir veículo", on_click=_adicionar_veiculo)
+        resposta = ss.pop("msg_veiculo", None)
+        if resposta:
+            (st.success if resposta[0] == "ok" else st.error)(resposta[1])
+
+    if not selecionadas:
+        resumo_pedagio = "nenhuma praça"
+    elif len(selecionadas) == 1:
+        resumo_pedagio = f"{selecionadas[0].nome} · {comb.brl(valor_pedagio)}"
+    else:
+        resumo_pedagio = f"{len(selecionadas)} praças · {comb.brl(valor_pedagio)}"
+    with st.expander(f"Pedágio · {resumo_pedagio}", key="exp_pedagio"):
+        col_pracas, col_fds = st.columns([4, 2])
+        col_pracas.multiselect(
+            "Praças no trajeto", list(PRACAS_COM_TARIFA), format_func=lambda i: PRACAS_COM_TARIFA[i].nome,
+            key="pracas_sel", placeholder="Escolha as praças por onde você vai passar",
+        )
+        col_fds.toggle(
+            "Fim de semana ou feriado", key="fim_de_semana",
+            help="Algumas praças, como as da Rio–Santos, cobram mais nesses dias.",
+        )
+        for x in selecionadas:
+            if x.observacao:
+                st.caption(_md(f"**{x.nome}:** {x.observacao}"))
+        if st.toggle("Ver tarifas, fontes e vigência", key="ver_tarifas"):
+            st.caption(
+                "Carro de passeio (categoria 1). Tarifas mudam todo ano: confira a fonte antes de viajar. "
+                "Praças \"a confirmar\" não entram no cálculo."
+            )
+            st.dataframe(
+                pd.DataFrame(
+                    [
+                        {
+                            "Praça": x.nome,
+                            "Carro": comb.brl(x.tarifa) if x.tarifa is not None else "a confirmar",
+                            "Fim de semana": comb.brl(x.tarifa_fim_de_semana) if x.tarifa_fim_de_semana is not None else "—",
+                            "Cobra em": "um sentido" if x.um_sentido else "dois sentidos",
+                            "Vigência": x.vigencia or "—",
+                            "Fonte": x.fonte,
+                            "Observação": x.observacao,
+                        }
+                        for x in PRACAS
+                    ]
+                ),
+                hide_index=True,
+            )
+
+# --- Mapa: ao lado do resultado; o caminho aparece sozinho quando a rota chega ------
+with col_mapa:
+    st.pydeck_chart(
+        _mapa(ss.rota), height=560,
+        alt="Mapa com o caminho da rota" if ss.rota else "Mapa do Rio de Janeiro",
+    )
+    if ss.rota:
+        st.caption(":green[●] Origem  ·  :red[●] Destino  ·  :violet[━] Caminho da rota")
 
 # Lembra as preferências no navegador e seleciona o texto ao clicar em Origem, Destino e Preço.
 nav.navegador(ss.prefs_carregadas, pref.extrair_preferencias(ss), on_lido_change=_carregar_preferencias)

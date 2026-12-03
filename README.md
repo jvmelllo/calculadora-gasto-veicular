@@ -10,10 +10,10 @@ https://calculadora-gasto-veicular-rj.streamlit.app/
 
 ## O que faz
 
-- **Rota:** origem e destino em texto (ou coordenadas) viram distância e tempo estimado, sem trânsito.
+- **Rota:** origem e destino em texto (ou coordenadas) viram distância e tempo estimado, sem trânsito, com o caminho desenhado no mapa.
 - **Combustível:** custo pelo consumo do carro (cidade, estrada ou misto) e pelo preço do litro. Aceita km/l ou l/100 km e calcula ida e volta.
 - **Pedágio:** você escolhe as praças do trajeto, e a tarifa entra no total. Cada praça tem fonte e data de vigência, e as que cobram em um só sentido contam uma vez na ida e volta.
-- **Veículos:** base com o Fiesta 2014 e a opção de incluir outros carros pelo consumo.
+- **Veículos:** base com o Fiesta 2014 e a opção de incluir outros carros pelo consumo, com atalho para a tabela do Inmetro (PBE Veicular).
 - **Três formas de usar:** interface web (Streamlit), terminal e planilha Excel.
 - **Memória no navegador:** a página lembra, no seu navegador, a origem, o preço, o veículo e as praças da última consulta. Nada fica guardado no servidor.
 
@@ -60,7 +60,7 @@ Funciona sozinho, sem Python nem internet. Você informa a distância em km. A a
 
 ## Serviços e créditos
 
-- Rotas e busca de endereços: [OpenRouteService](https://openrouteservice.org). Se ele falhar, o app tenta o Nominatim e o OSRM, que usam dados do OpenStreetMap.
+- Rotas e busca de endereços: [OpenRouteService](https://openrouteservice.org), pela API da HeiGIT (`api.heigit.org`). Se ele falhar, o app tenta o Nominatim e o OSRM, que usam dados do OpenStreetMap.
 - Dados do OpenStreetMap: © colaboradores do OpenStreetMap, licença ODbL.
 - Tarifas: notícias e páginas das concessionárias e da ANTT, listadas em cada praça.
 
