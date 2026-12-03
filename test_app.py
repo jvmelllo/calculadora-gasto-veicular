@@ -70,6 +70,12 @@ class App(unittest.TestCase):
         self.par.assert_not_called()
         self.assertIn("Preencha a origem e o destino", self.at.warning[0].value)
 
+    def test_funciona_sem_memoria_do_navegador(self):
+        # O AppTest não executa JavaScript: é como um navegador que não devolve as preferências.
+        self.assertFalse(self.at.session_state["prefs_carregadas"])
+        self.preencher()
+        self.assertEqual(self.total(), [self.esperado()])
+
     def test_resumos_nos_titulos(self):
         def rotulos():
             return [e.label for e in self.at.expander]

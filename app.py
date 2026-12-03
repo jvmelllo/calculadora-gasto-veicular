@@ -10,10 +10,11 @@ from __future__ import annotations
 
 import pandas as pd
 import streamlit as st
-import streamlit.components.v1 as components
 
 import combustivel as comb
+import navegador as nav
 import pedagio
+import preferencias as pref
 import rota as r
 
 st.set_page_config(page_title="Calculadora de gasto veicular", page_icon="⛽", layout="centered")
@@ -22,7 +23,7 @@ st.markdown(
     """
     <style>
       footer, #MainMenu { visibility: hidden; }
-      /* some a dica "Press Enter to submit form" dentro dos campos */
+      /* some a dica "Press Enter to apply" dentro dos campos */
       [data-testid="InputInstructions"] { display: none !important; }
       h1 { font-size: 1.9rem !important; }
       /* o custo total é a resposta da página: maior e na cor do tema */
@@ -31,38 +32,6 @@ st.markdown(
     """,
     unsafe_allow_html=True,
 )
-
-# Ao clicar em Origem, Destino ou Preço, o texto existente fica selecionado: o que você digitar o substitui.
-SELECIONAR_AO_FOCAR = """
-<script>
-(function () {
-  try {
-    var doc = window.parent.document;
-    if (doc.__selecionarAoFocar) return;
-    doc.__selecionarAoFocar = true;
-    var rotulos = ["Origem", "Destino", "Preço do litro (R$)"];
-    var recemFocado = null;
-    function alvo(el) {
-      return el && el.tagName === "INPUT" && rotulos.indexOf(el.getAttribute("aria-label")) !== -1;
-    }
-    doc.addEventListener("focusin", function (e) {
-      if (!alvo(e.target)) return;
-      var el = e.target;
-      var textoInicial = el.value;
-      recemFocado = el;
-      el.select();
-      // Reforço após o clique, mas só se você ainda não digitou nada.
-      setTimeout(function () { if (el.value === textoInicial) el.select(); }, 0);
-    });
-    // Soltar o mouse logo após o foco colocaria o cursor no texto e desfaria a seleção.
-    doc.addEventListener("mouseup", function (e) {
-      if (recemFocado && e.target === recemFocado) e.preventDefault();
-      recemFocado = null;
-    }, true);
-  } catch (e) {}
-})();
-</script>
-"""
 
 ss = st.session_state
 
@@ -117,6 +86,15 @@ def _adicionar_veiculo() -> None:
     ss.msg_veiculo = ("ok", f"{dados['nome']} incluído e selecionado.")
 
 
+def _carregar_preferencias() -> None:
+    """O navegador devolveu as preferências salvas: aplica o que for válido."""
+    prefs = pref.limpar_preferencias(nav.lido(ss), veiculos=VEICULOS, pracas=PRACAS_COM_TARIFA)
+    ss.update(prefs)
+    if "consumo" not in prefs:
+        _preencher_consumo()
+    ss.prefs_carregadas = True
+
+
 if "inicializado" not in ss:
     ss.veiculo = comb.VEICULO_PADRAO if comb.VEICULO_PADRAO in VEICULOS else next(iter(VEICULOS))
     ss.percurso = "misto"
@@ -135,6 +113,7 @@ if "inicializado" not in ss:
     ss.novo_nome = ""
     ss.novo_cidade = 10.0
     ss.novo_estrada = 12.0
+    ss.prefs_carregadas = False  # vira True quando o navegador devolve o que tinha salvo
     ss.inicializado = True
 
 
@@ -331,4 +310,5 @@ if ss.rota:
             )
         )
 
-components.html(SELECIONAR_AO_FOCAR, height=0)
+# Lembra as preferências no navegador e seleciona o texto ao clicar em Origem, Destino e Preço.
+nav.navegador(ss.prefs_carregadas, pref.extrair_preferencias(ss), on_lido_change=_carregar_preferencias)
